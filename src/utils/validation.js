@@ -121,7 +121,16 @@ export const filterModelYears = (years) =>
 export const cleanYearInput = (text) => String(text ?? "").replace(/\D/g, "").slice(0, 4);
 
 /* ---------- Tire size / wheel offset text fields ---------- */
-// Tire size: digits plus the separators people type ("205/55R16", "205 55 16").
-export const cleanTireSizeInput = (text) => String(text ?? "").replace(/[^\d\s/\-rRzZ]/g, "").slice(0, 14);
+// Tire size is a free-text, reference-only note (it is never searched or
+// filtered on), so ANY text is accepted: "245 35 20", "245/35R20",
+// "LT265/70R17", "35 12.50 22", "35x12.50R22" ... Only control characters are
+// dropped and the length is capped. Keep in sync with TIRE_SIZE_MAX_LENGTH in
+// server/services/vehicleNoteSaveService.js and models/VehicleNote.js.
+export const TIRE_SIZE_MAX_LENGTH = 30;
+export const cleanTireSizeInput = (text) =>
+  String(text ?? "").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, TIRE_SIZE_MAX_LENGTH);
+// Tidy-up on blur / save: trim and collapse runs of spaces. Nothing else is changed.
+export const tidyTireSize = (text) =>
+  cleanTireSizeInput(text).replace(/\s+/g, " ").trim();
 // Wheel offset (mm): a whole number, optionally negative — digits and one leading "-" only.
 export const cleanOffsetInput = (text) => String(text ?? "").replace(/[^\d-]/g, "").replace(/(?!^)-/g, "").slice(0, 4);

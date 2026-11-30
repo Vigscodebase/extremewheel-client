@@ -23,12 +23,14 @@ import {
   MIN_MODEL_YEAR,
   NUMERIC_INPUT_PROPS,
   TIRE_MAX,
+  TIRE_SIZE_MAX_LENGTH,
   cleanOffsetInput,
   cleanTireSizeInput,
   cleanYearInput,
   filterModelYears,
   modelYearProblem,
   onlyDigits,
+  tidyTireSize as tidyTireSizeText,
 } from "../utils/validation";
 import { useCustomersQuery, useDeleteCustomer } from "../hooks/queries/useCustomers";
 import {
@@ -72,23 +74,6 @@ const MODIFICATION_CHOICES = [
   { value: "stock", label: "Stock" },
 ];
 const modificationLabel = (value) => MODIFICATION_CHOICES.find((c) => c.value === value)?.label || value;
-
-// "205/55R16", "205-55-16" or "205 55 16" -> "205 55 16" (the tblAppGuide format).
-// Returns the text unchanged when it isn't three numbers, so it can be fixed.
-function normalizeTireSize(raw) {
-  const nums = String(raw ?? "").match(/\d+/g) || [];
-  return nums.length === 3 ? nums.join(" ") : String(raw ?? "").trim();
-}
-
-// "" when fine (or empty), otherwise a message for the form.
-function tireSizeProblem(raw, label) {
-  const text = String(raw ?? "").trim();
-  if (!text) return "";
-  const nums = (text.match(/\d+/g) || []).map(Number);
-  const [w, a, r] = nums;
-  const ok = nums.length === 3 && w >= 105 && w <= 495 && a >= 20 && a <= 95 && r >= 10 && r <= 30;
-  return ok ? "" : `${label} must be width, aspect and rim, e.g. 205 55 16.`;
-}
 
 function offsetProblem(raw, label) {
   if (raw === "" || raw === null || raw === undefined) return "";
@@ -488,8 +473,8 @@ export default function VehicleNotes() {
   // Setter for one form field fed by a plain dropdown value (EditableSelect hands
   // back the chosen / typed string directly).
   const setField = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
-  // A typed-in tire size is tidied up ("205/55R16" -> "205 55 16") when the box loses focus.
-  const tidyTireSize = (field) => () => setForm((f) => ({ ...f, [field]: normalizeTireSize(f[field]) }));
+  // Tire size is free text; on blur only stray extra spaces are tidied up.
+  const tidyTireSize = (field) => () => setForm((f) => ({ ...f, [field]: tidyTireSizeText(f[field]) }));
 
   // Make -> Model -> Type is a cascading, dynamic dropdown chain sourced
   // from the Vehicle Notes database — changing an upstream field clears the
@@ -538,8 +523,6 @@ export default function VehicleNotes() {
     }
     const fitmentError =
       modelYearProblem(form.year, "Year") ||
-      tireSizeProblem(form.frontTireSize, "Front tire size") ||
-      tireSizeProblem(form.rearTireSize, "Rear tire size") ||
       offsetProblem(form.frontWheelOffset, "Front wheel offset") ||
       offsetProblem(form.rearWheelOffset, "Rear wheel offset");
     if (fitmentError) {
@@ -553,8 +536,8 @@ export default function VehicleNotes() {
     const { customer, ...formWithoutCustomer } = form;
     const payload = {
       ...(isStaffOrAdmin ? { ...formWithoutCustomer, customer } : formWithoutCustomer),
-      frontTireSize: normalizeTireSize(form.frontTireSize),
-      rearTireSize: normalizeTireSize(form.rearTireSize),
+      frontTireSize: tidyTireSizeText(form.frontTireSize),
+      rearTireSize: tidyTireSizeText(form.rearTireSize),
     };
     // The card thumbnail defaults to the "before" photo. Don't send (and store)
     // the same multi-hundred-KB data URL twice — the list and detail pages
@@ -1130,11 +1113,12 @@ export default function VehicleNotes() {
 
           {/* Fitment — same data as the Stagfront / Stagrear and front / rear
               offset columns of tblAppGuide-Templatenew.xlsx. These four are plain
-              text boxes (not dropdowns): the tire sizes only take tire-size
-              characters (digits, space, "/", "-", R) and are tidied to "205 55 16"
-              when the box loses focus; the offsets only take whole numbers (a
-              leading "-" is allowed, since lifted trucks often have a negative
-              offset). Both are validated again on save. */}
+              text boxes (not dropdowns). Tire sizes are free text, kept exactly as
+              typed (extra spaces trimmed) so both the usual "245 35 20" and
+              flotation sizes like "35 12.50 22" fit; they are reference-only and
+              never searched. The offsets only take whole numbers (a leading "-"
+              is allowed, since lifted trucks often have a negative offset) and
+              are validated again on save. */}
           <div className="tire-input-grid cols-2 field-mb">
             <div className="field">
               <label htmlFor="vn-front-tire-size">Front tire size</label>
@@ -1143,8 +1127,8 @@ export default function VehicleNotes() {
                 type="text"
                 inputMode="text"
                 autoComplete="off"
-                maxLength={14}
-                placeholder="205 55 16"
+                maxLength={TIRE_SIZE_MAX_LENGTH}
+                placeholder="e.g. 245 35 20 or 35 12.50 22"
                 value={form.frontTireSize}
                 onChange={(e) => setField("frontTireSize")(cleanTireSizeInput(e.target.value))}
                 onBlur={tidyTireSize("frontTireSize")}
@@ -1157,8 +1141,8 @@ export default function VehicleNotes() {
                 type="text"
                 inputMode="text"
                 autoComplete="off"
-                maxLength={14}
-                placeholder="225 50 16"
+                maxLength={TIRE_SIZE_MAX_LENGTH}
+                placeholder="e.g. 275 35 20 or 35 12.50 22"
                 value={form.rearTireSize}
                 onChange={(e) => setField("rearTireSize")(cleanTireSizeInput(e.target.value))}
                 onBlur={tidyTireSize("rearTireSize")}
