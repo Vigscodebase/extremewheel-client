@@ -45,7 +45,7 @@ function OeLibraryBlock({ canDownload, canUpload }) {
         <p className="preset-label">OE tire size library</p>
         <p className="text-muted fs-13 export-import-desc">
           The original-equipment sizes searched on Plus Size Options. Download them as .xlsx, or upload a Width / Aspect /
-          Rim .xlsx to add new sizes — sizes already on file are skipped.
+          Rim .xlsx to add new sizes  sizes already on file are skipped.
         </p>
       </div>
 
@@ -123,7 +123,7 @@ function TechDataCsvBlock() {
       <div>
         <p className="preset-label">Tech Data CSV</p>
         <p className="text-muted fs-13 export-import-desc">
-          The fitment / wheel-offset dataset shown on Tech Data. Download it as CSV, edit it, and re-upload — columns match
+          The fitment / wheel-offset dataset shown on Tech Data. Download it as CSV, edit it, and re-upload - columns match
           exactly, so a round trip is safe.
         </p>
       </div>
@@ -188,7 +188,7 @@ function VehicleDatabaseBlock({ canDownload, canUpload }) {
         <p className="preset-label">Vehicle Notes database</p>
         <p className="text-muted fs-13 export-import-desc">
           The Make / Model / Type reference table behind the Vehicle Notes dropdowns. Download it as .xlsx, edit it, and
-          re-upload — the Add / Edit vehicle dropdowns stay in sync automatically.
+          re-upload - the Add / Edit vehicle dropdowns stay in sync automatically.
         </p>
       </div>
 

@@ -134,7 +134,7 @@ export default function TireSizeCalculator() {
                 />
                 <div className={`tsc-banner ${outOfRange ? "warn" : "ok"}`} role="status">
                   <p>
-                    New size changes overall diameter by <strong>{diffPct >= 0 ? "+" : ""}{diffPct.toFixed(2)}%</strong> vs. current —{" "}
+                    New size changes overall diameter by <strong>{diffPct >= 0 ? "+" : ""}{diffPct.toFixed(2)}%</strong> vs. current -{" "}
                     {outOfRange
                       ? "outside the ±3% range generally considered safe for speedometer accuracy."
                       : "within the typical ±3% safe range for speedometer accuracy."}

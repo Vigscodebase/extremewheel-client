@@ -195,7 +195,7 @@ function FitmentDetails({ record, preview, onPreview }) {
         <section className="techdata-panel">
           <h4>
             <Layers size={14} className="icon-inline-sm" />
-            Plus size recommendations — single
+            Plus size recommendations - single
           </h4>
           {plusRows.length === 0 ? (
             <p className="techdata-none">No plus-size recommendations on file for this fitment.</p>
@@ -219,7 +219,7 @@ function FitmentDetails({ record, preview, onPreview }) {
         <section className="techdata-panel">
           <h4>
             <ArrowLeftRight size={14} className="icon-inline-sm" />
-            Plus size recommendations — staggered (front / rear)
+            Plus size recommendations - staggered (front / rear)
           </h4>
           {stagRows.length === 0 ? (
             <p className="techdata-none">No staggered fitments on file for this fitment.</p>
@@ -458,7 +458,7 @@ function VehicleLookupTab() {
         <>
           <div className="techdata-heading">
             <h3>
-              {year} {make} {model} — {selType}{selOption ? ` (${selOption})` : ""}
+              {year} {make} {model} - {selType}{selOption ? ` (${selOption})` : ""}
             </h3>
             {records.length > 1 && (
               <div className="range-toggle techdata-records" role="tablist" aria-label="Fitment records">

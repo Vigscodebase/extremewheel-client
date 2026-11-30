@@ -85,8 +85,8 @@ function VehicleUpgradeSizesCard({ onUseAsOe }) {
         Vehicle-specific upgrade sizes
       </h3>
       <p className="text-muted fs-13 mb-16 ps-hint">
-        Look up the manufacturer-approved upgrade tire sizes for a specific vehicle from the Application Guide — by wheel
-        diameter, and any staggered front/rear fitment options — separate from the tolerance search above.
+        Look up the manufacturer-approved upgrade tire sizes for a specific vehicle from the Application Guide - by wheel
+        diameter, and any staggered front/rear fitment options - separate from the tolerance search above.
       </p>
 
       <div className="tire-input-grid vehicle-select-grid field-mb">
@@ -591,7 +591,7 @@ export default function PlusSizeOptions() {
                 {plusResults.length} plus-size {plusResults.length === 1 ? "match" : "matches"} for{" "}
                 <strong>{plusData.oe.width}/{plusData.oe.aspect} R{plusData.oe.rim}</strong> on a{" "}
                 <strong>{plusMutation.variables?.targetRim}" rim</strong>, closest first
-                {plusResults.length > PLUS_SIZE_VISIBLE_ROWS ? " — scroll the table to see all of them." : "."}
+                {plusResults.length > PLUS_SIZE_VISIBLE_ROWS ? " - scroll the table to see all of them." : "."}
               </p>
               {plusResults.length === 0 ? (
                 <div className="empty-state-card">
@@ -630,7 +630,7 @@ export default function PlusSizeOptions() {
           {data ? (
             <>
               <p className="text-muted fs-13 ps-note">
-                OE size <strong>{data.oe.width}/{data.oe.aspect} R{data.oe.rim}</strong> — overall height{" "}
+                OE size <strong>{data.oe.width}/{data.oe.aspect} R{data.oe.rim}</strong> - overall height{" "}
                 <strong>{formatInches(data.oe.overallHeightIn)}"</strong>, tread width <strong>{formatInches(data.oe.treadWidthIn)}"</strong>.
                 Showing matches within ±{data.tolerances.heightPct}% overall height (tread width is shown for reference, not used to filter), ranked by{" "}
                 {SORT_OPTIONS.find((o) => o.value === data.sortBy || (data.sortBy || "").startsWith(o.value))?.label.toLowerCase() ||
