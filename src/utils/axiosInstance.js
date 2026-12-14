@@ -105,6 +105,9 @@ axios.interceptors.response.use(
 // Sign-in / registration / password-reset calls report their own 401s.
 const CREDENTIAL_CALL = /^\/auth\/(login|register|forgot-password|reset-password)(\/|\?|$)/;
 const SESSION_ENDED_MESSAGE = "Your session has ended. Please sign in again.";
+// Expiry and logout end the session silently (straight to /login, no popup).
+// Other 401s (account deleted, password changed by an admin…) still tell the person why.
+const QUIET_SESSION_END = new Set(["TOKEN_EXPIRED", "TOKEN_REVOKED"]);
 
 axios.interceptors.response.use(
   (response) => response,
@@ -127,7 +130,10 @@ axios.interceptors.response.use(
       // request made before the person signed in again must not sign them out.
       if (token && sentAuthorization === `Bearer ${token}`) {
         clearSession();
-        window.dispatchEvent(new CustomEvent("api-error", { detail: SESSION_ENDED_MESSAGE }));
+        if (!QUIET_SESSION_END.has(error.response?.data?.code)) {
+          window.dispatchEvent(new CustomEvent("api-error", { detail: SESSION_ENDED_MESSAGE }));
+        }
+        // window.dispatchEvent(new CustomEvent("api-error", { detail: SESSION_ENDED_MESSAGE }));
       }
       return Promise.reject(error);
     }

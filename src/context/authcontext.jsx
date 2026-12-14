@@ -4,6 +4,7 @@ import { jwtDecode } from "jwt-decode";
 import {
   fetchMe,
   loginRequest,
+  logoutRequest,
   refreshTokenRequest,
   registerRequest,
 } from "../api/authApi";
@@ -42,6 +43,9 @@ export const AuthProvider = ({ children }) => {
   const [initializing, setInitializing] = useState(true);
 
   const logout = useCallback(() => {
+    const currentToken = useAuthStore.getState().token;
+    // Revoke the token on the server (fire-and-forget), then sign out locally no matter what.
+    if (currentToken) logoutRequest(currentToken).catch(() => { });
     clearSession();
   }, [clearSession]);
 
@@ -183,7 +187,13 @@ export const AuthProvider = ({ children }) => {
       }
 
       try {
-        const { name, email, role } = jwtDecode(currentToken);
+        const { name, email, role, exp } = jwtDecode(currentToken);
+
+        // Expired while the browser was closed: go to login quietly, no request needed.
+        if (exp && exp * 1000 <= Date.now()) {
+          clearSession();
+          return;
+        }
 
         updateUser({
           name,
@@ -209,6 +219,27 @@ export const AuthProvider = ({ children }) => {
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // While the tab stays open: when the token's 12 hours run out, sign out quietly.
+  // ProtectedRoute then redirects to /login. No popup.
+  useEffect(() => {
+    if (!token) return undefined;
+    let exp;
+    try {
+      ({ exp } = jwtDecode(token));
+    } catch {
+      return undefined;
+    }
+    if (!exp) return undefined;
+
+    const msLeft = exp * 1000 - Date.now();
+    if (msLeft <= 0) {
+      clearSession();
+      return undefined;
+    }
+    const id = setTimeout(clearSession, Math.min(msLeft, 2 ** 31 - 1));
+    return () => clearTimeout(id);
+  }, [token, clearSession]);
 
   const login = useCallback(
     async (email, password) => {
