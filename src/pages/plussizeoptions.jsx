@@ -24,7 +24,7 @@ import {
 
 const emptyOe = { width: 225, aspect: 65, rim: 17, targetRim: "" };
 
-// The Plus Size (New rim) table lists EVERY size that fits the OE height window
+// The Plus Size (New rim) table lists EVERY size that fits the OE height AND tread width windows
 // on that rim, but only this many rows are visible at once — the rest scroll
 // inside the table so the whole page stays within one screen. (The matching
 // max-height is derived from this number in global.css via --ps-visible-rows.)
@@ -125,96 +125,96 @@ function VehicleUpgradeSizesCard({ onUseAsOe }) {
       </div>
 
       <div className="ps-body">
-      {step < 5 ? (
-        <div className="empty-state-card">
-          {step === 1 && "Start by selecting a year."}
-          {step === 2 && "Now select a make."}
-          {step === 3 && "Now select a model."}
-          {step === 4 && "Now select a type to see its upgrade sizes."}
-        </div>
-      ) : loadingFitment ? (
-        <p className="text-muted">Loading upgrade sizes…</p>
-      ) : !fitment || fitment.length === 0 ? (
-        <div className="empty-state-card">No Application Guide data on file for this fitment.</div>
-      ) : (
-        fitment.map((record) => {
-          const diameterRows = UPGRADE_DIAMETERS
-            .map((d) => ({ diameter: d, size: record.upgradeSizeByDiameter?.[d] }))
-            .filter((row) => row.size);
-          const stagRows = STAG_OPTIONS
-            .map((opt) => ({
-              label: opt.label,
-              front: opt.key ? record[`stag${opt.key}Front`] : record.stagFront,
-              rear: opt.key ? record[`stag${opt.key}Rear`] : record.stagRear,
-            }))
-            .filter((row) => row.front || row.rear);
-          const baseParsed = parseTireSizeString(record.txtTireSize);
+        {step < 5 ? (
+          <div className="empty-state-card">
+            {step === 1 && "Start by selecting a year."}
+            {step === 2 && "Now select a make."}
+            {step === 3 && "Now select a model."}
+            {step === 4 && "Now select a type to see its upgrade sizes."}
+          </div>
+        ) : loadingFitment ? (
+          <p className="text-muted">Loading upgrade sizes…</p>
+        ) : !fitment || fitment.length === 0 ? (
+          <div className="empty-state-card">No Application Guide data on file for this fitment.</div>
+        ) : (
+          fitment.map((record) => {
+            const diameterRows = UPGRADE_DIAMETERS
+              .map((d) => ({ diameter: d, size: record.upgradeSizeByDiameter?.[d] }))
+              .filter((row) => row.size);
+            const stagRows = STAG_OPTIONS
+              .map((opt) => ({
+                label: opt.label,
+                front: opt.key ? record[`stag${opt.key}Front`] : record.stagFront,
+                rear: opt.key ? record[`stag${opt.key}Rear`] : record.stagRear,
+              }))
+              .filter((row) => row.front || row.rear);
+            const baseParsed = parseTireSizeString(record.txtTireSize);
 
-          return (
-            <div key={record._id} className="vehicle-upgrade-box mt-16">
-              <div className="modal-actions modal-actions-start mb-24">
-                <p className="preset-label mb-0">
-                  {record.txtTireSize ? `Base size: ${record.txtTireSize}` : "Base size on file"}
-                </p>
-                {baseParsed && (
-                  <button type="button" className="btn btn-ghost btn-noresponsive" onClick={() => onUseAsOe(baseParsed)}>
-                    <Search size={13} /> Use as OE size above
-                  </button>
-                )}
-              </div>
-
-              <div className="vehicle-upgrade-grid">
-                <div className="wheel-diameter-table">
-                  <p className="fs-11 text-muted mb-6" style={{ fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.02em" }}>
-                    Upgrade size by wheel diameter
+            return (
+              <div key={record._id} className="vehicle-upgrade-box mt-16">
+                <div className="modal-actions modal-actions-start mb-24">
+                  <p className="preset-label mb-0">
+                    {record.txtTireSize ? `Base size: ${record.txtTireSize}` : "Base size on file"}
                   </p>
-                  {diameterRows.length === 0 ? (
-                    <p className="text-muted fs-13">No diameter-specific upgrade sizes on file for this fitment.</p>
-                  ) : (
-                    <table className="compare-table">
-                      <thead><tr><th>Diameter</th><th>Upgrade size</th></tr></thead>
-                      <tbody>
-                        {diameterRows.map((row) => (
-                          <tr key={row.diameter}>
-                            <td className="compare-table-label">{row.diameter}"</td>
-                            <td className="compare-table-value">{row.size}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  {baseParsed && (
+                    <button type="button" className="btn btn-ghost btn-noresponsive" onClick={() => onUseAsOe(baseParsed)}>
+                      <Search size={13} /> Use as OE size above
+                    </button>
                   )}
                 </div>
-                <div className="wheel-frontrearstag-table">
-                  <p className="fs-11 text-muted mb-6" style={{ fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.02em" }}>
-                    Staggered fitment options (front / rear)
-                  </p>
-                  {stagRows.length === 0 ? (
-                    <p className="text-muted fs-13">No staggered fitment options on file for this fitment.</p>
-                  ) : (
-                    <table className="compare-table">
-                      <thead><tr><th>Option</th><th>Front</th><th>Rear</th></tr></thead>
-                      <tbody>
-                        {stagRows.map((row) => (
-                          <tr key={row.label}>
-                            <td className="compare-table-label">{row.label}</td>
-                            <td className="compare-table-value">{row.front || "—"}</td>
-                            <td className="compare-table-value">{row.rear || "—"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+
+                <div className="vehicle-upgrade-grid">
+                  <div className="wheel-diameter-table">
+                    <p className="fs-11 text-muted mb-6" style={{ fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.02em" }}>
+                      Upgrade size by wheel diameter
+                    </p>
+                    {diameterRows.length === 0 ? (
+                      <p className="text-muted fs-13">No diameter-specific upgrade sizes on file for this fitment.</p>
+                    ) : (
+                      <table className="compare-table">
+                        <thead><tr><th>Diameter</th><th>Upgrade size</th></tr></thead>
+                        <tbody>
+                          {diameterRows.map((row) => (
+                            <tr key={row.diameter}>
+                              <td className="compare-table-label">{row.diameter}"</td>
+                              <td className="compare-table-value">{row.size}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                  <div className="wheel-frontrearstag-table">
+                    <p className="fs-11 text-muted mb-6" style={{ fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.02em" }}>
+                      Staggered fitment options (front / rear)
+                    </p>
+                    {stagRows.length === 0 ? (
+                      <p className="text-muted fs-13">No staggered fitment options on file for this fitment.</p>
+                    ) : (
+                      <table className="compare-table">
+                        <thead><tr><th>Option</th><th>Front</th><th>Rear</th></tr></thead>
+                        <tbody>
+                          {stagRows.map((row) => (
+                            <tr key={row.label}>
+                              <td className="compare-table-label">{row.label}</td>
+                              <td className="compare-table-value">{row.front || "—"}</td>
+                              <td className="compare-table-value">{row.rear || "—"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                  {baseParsed && (
+                    <button type="button" className="btn btn-ghost btn-responsive" onClick={() => onUseAsOe(baseParsed)}>
+                      <Search size={13} /> Use as OE size above
+                    </button>
                   )}
                 </div>
-                {baseParsed && (
-                  <button type="button" className="btn btn-ghost btn-responsive" onClick={() => onUseAsOe(baseParsed)}>
-                    <Search size={13} /> Use as OE size above
-                  </button>
-                )}
               </div>
-            </div>
-          );
-        })
-      )}
+            );
+          })
+        )}
       </div>
     </section>
   );
@@ -319,9 +319,9 @@ function ResultsTable({ rows, oe, onPreview }) {
 }
 
 // The OE size's overall height / tread width plus the lower & upper limit of
-// each. Only the overall-height window decides which sizes appear in the
-// table; the tread-width window is displayed for reference (a size is never
-// hidden for its tread width — see /plus-size/search in server.js).
+// each. A size only appears in the table when BOTH windows are met — its
+// overall height is between the height limits AND its tread width is between
+// the tread-width limits (see /plus-size/search in server.js).
 //
 // The limits are taken from the search response when the server sends them
 // (heightLowerLimitIn, heightUpperLimitIn, treadLowerLimitIn, treadUpperLimitIn
@@ -381,7 +381,7 @@ function OeToleranceWindow({ oe, tolerances }) {
   return (
     <div className="tolerance-window">
       <ToleranceCard title="Overall height" {...win.height} />
-      <ToleranceCard title="Tread width (reference)" {...win.tread} />
+      <ToleranceCard title="Tread width" {...win.tread} />
     </div>
   );
 }
@@ -595,7 +595,7 @@ export default function PlusSizeOptions() {
               </p>
               {plusResults.length === 0 ? (
                 <div className="empty-state-card">
-                  No saved tire sizes on a {plusMutation.variables?.targetRim}" rim fall within tolerance. Try a different new rim.
+                  No saved tire sizes on a {plusMutation.variables?.targetRim}" rim fall within both the overall height and tread width limits. Try a different new rim.
                 </div>
               ) : (
                 <div className="ps-scroll ps-scroll--rows" style={{ "--ps-visible-rows": PLUS_SIZE_VISIBLE_ROWS }}>
@@ -632,7 +632,7 @@ export default function PlusSizeOptions() {
               <p className="text-muted fs-13 ps-note">
                 OE size <strong>{data.oe.width}/{data.oe.aspect} R{data.oe.rim}</strong> - overall height{" "}
                 <strong>{formatInches(data.oe.overallHeightIn)}"</strong>, tread width <strong>{formatInches(data.oe.treadWidthIn)}"</strong>.
-                Showing matches within ±{data.tolerances.heightPct}% overall height (tread width is shown for reference, not used to filter), ranked by{" "}
+                Showing matches within ±{data.tolerances.heightPct}% overall height and ±{data.tolerances.treadPct}% tread width (both must be met), ranked by{" "}
                 {SORT_OPTIONS.find((o) => o.value === data.sortBy || (data.sortBy || "").startsWith(o.value))?.label.toLowerCase() ||
                   "closeness to OE"}
                 .
@@ -643,7 +643,7 @@ export default function PlusSizeOptions() {
               {results.length === 0 ? (
                 <div className="empty-state-card">
                   {/* Hidden: pointer to the Tire Size Option page (switched off) */}
-                  No saved tire sizes fall within tolerance. Try widening your target rim / tolerances above.
+                  No saved tire sizes fall within both the overall height and tread width limits.
                 </div>
               ) : (
                 <div className="ps-scroll ps-scroll--fill">
