@@ -8,6 +8,7 @@ const KIND_LABEL = {
   model: "Model",
   year: "Year",
   submodel: "Submodel",
+  accessory: "Accessory",
   customer: "Customer",
   size: "Tire size",
   // preset: "Preset", // hidden: Tire Size Option presets are switched off

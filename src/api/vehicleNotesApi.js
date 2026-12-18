@@ -92,5 +92,9 @@ export const removeVehicleStaffNote = ({ id, noteId }) =>
 export const fetchVehicleNotesPage = (params, signal) =>
   axios.get("/vehicle-notes/page", { params: compactParams(params), signal, silentError: true }).then((r) => r.data);
 
+// Favorite on / off for the signed-in user (saved in MongoDB). Both are idempotent.
+export const setVehicleFavorite = ({ id, favorite }) =>
+  (favorite ? axios.put(`/vehicle-notes/${id}/favorite`) : axios.delete(`/vehicle-notes/${id}/favorite`)).then((r) => r.data);
+
 export const fetchVehicleNoteSuggestions = (q, signal) =>
   axios.get("/vehicle-notes/suggest", { params: { q }, signal, silentError: true }).then((r) => r.data.suggestions || []);

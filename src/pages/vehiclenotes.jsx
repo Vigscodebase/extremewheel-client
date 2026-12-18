@@ -1,4 +1,4 @@
-import { Camera, Car, Eye, FilterX, ImagePlus, Images, Loader2, MessageSquare, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Camera, Car, Eye, FilterX, Heart, ImagePlus, Images, Loader2, MessageSquare, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthImage from "../components/AuthImage";
@@ -9,6 +9,7 @@ import CursorPager from "../components/CursorPager";
 import SearchAutocomplete from "../components/SearchAutocomplete";
 import SaveStatusTray from "../components/SaveStatusTray";
 import EditableSelect from "../components/EditableSelect";
+import MultiSelectDropdown from "../components/MultiSelectDropdown";
 import Lightbox from "../components/lightbox";
 import Modal from "../components/modal";
 import PageHeader from "../components/pageheader";
@@ -22,15 +23,22 @@ import {
   MAX_MODEL_YEAR,
   MIN_MODEL_YEAR,
   NUMERIC_INPUT_PROPS,
+  ACCESSORIES_MAX_COUNT,
+  ACCESSORY_MAX_LENGTH,
   TIRE_MAX,
   TIRE_SIZE_MAX_LENGTH,
+  WHEEL_SIZE_MAX_LENGTH,
+  cleanAccessoryInput,
   cleanOffsetInput,
   cleanTireSizeInput,
+  cleanWheelSizeInput,
   cleanYearInput,
   filterModelYears,
   modelYearProblem,
   onlyDigits,
+  tidyAccessory,
   tidyTireSize as tidyTireSizeText,
+  tidyWheelSize as tidyWheelSizeText,
 } from "../utils/validation";
 import { useCustomersQuery, useDeleteCustomer } from "../hooks/queries/useCustomers";
 import {
@@ -39,6 +47,7 @@ import {
   useDeleteVehicleNote,
   useRemoveVehicleGalleryPhoto,
   useRemoveVehicleStaffNote,
+  useToggleVehicleFavorite,
   useVehicleNoteSuggestions,
   useVehicleNotesPage,
 } from "../hooks/queries/useVehicleNotes";
@@ -87,6 +96,9 @@ function offsetProblem(raw, label) {
 // on the server.) `fields` are the form fields that draw from each list.
 const OPTION_LISTS = {
   submodel: { label: "submodel", fields: ["submodel"] },
+  // Accessories is a multi-select: its value lives in the `accessories` array, which the
+  // generic "clear the form field" logic below can't handle, so it has its own branch there.
+  accessory: { label: "accessory", fields: [], multi: true },
 };
 
 // Card date: the same date and time the detail page shows, just short —
@@ -104,6 +116,13 @@ function formatStamp(value) {
   });
 }
 
+// Footer of the list card: "Dec 17, 2026" (fixed en-US style, no time).
+function formatCardDate(value) {
+  const d = new Date(value);
+  if (!value || Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
 const MOCK_VEHICLES = [
   { _id: "v1", name: "Ford Transit 350", make: "Ford", type: "Van / Mini Van", model: "Transit 350", year: "2023", image: "", beforeImage: "", afterImage: "", gallery: [] },
   { _id: "v2", name: "Toyota Hilux", make: "Toyota", type: "Trucks / SUV", model: "Hilux", year: "2022", image: "", beforeImage: "", afterImage: "", gallery: [] },
@@ -119,9 +138,12 @@ const emptyForm = {
   submodel: "",
   frontTireSize: "",
   rearTireSize: "",
+  frontWheelSize: "",
+  rearWheelSize: "",
   frontWheelOffset: "",
   rearWheelOffset: "",
   modification: [],
+  accessories: [],
   description: "",
   image: "",
   beforeImage: "",
@@ -134,7 +156,7 @@ const emptyForm = {
   upgradedSpec: { engine: "", tyre: { width: "", aspect: "", rim: "" } },
 };
 
-const emptyFilters = { search: "", exact: false, pick: "", make: "", model: "", type: "", customer: "", modification: [], yearFrom: "", yearTo: "" };
+const emptyFilters = { search: "", exact: false, pick: "", make: "", model: "", type: "", customer: "", modification: [], accessories: [], yearFrom: "", yearTo: "" };
 
 function readAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -240,10 +262,11 @@ export default function VehicleNotes() {
       type: SHOW_TYPE ? filters.type : "",
       customer: SHOW_CUSTOMER && isStaffOrAdmin ? filters.customer : "",
       modification: filters.modification.join(","),
+      accessories: filters.accessories.join(","),
       yearFrom: filters.yearFrom,
       yearTo: filters.yearTo,
     }),
-    [effectiveSearch, picked, filters.pick, filters.make, filters.model, filters.type, filters.customer, filters.modification, filters.yearFrom, filters.yearTo, isStaffOrAdmin]
+    [effectiveSearch, picked, filters.pick, filters.make, filters.model, filters.type, filters.customer, filters.modification, filters.accessories, filters.yearFrom, filters.yearTo, isStaffOrAdmin]
   );
   const pager = useVehicleNotesPage(listParams);
   const { isLoading: loading, isError: vehiclesError, isPageChanging } = pager;
@@ -260,6 +283,21 @@ export default function VehicleNotes() {
   const removeGalleryPhoto = useRemoveVehicleGalleryPhoto();
   const addStaffNote = useAddVehicleStaffNote();
   const removeStaffNote = useRemoveVehicleStaffNote();
+  // Favorites: the heart on each card. Saved per user in the database; the server puts the
+  // signed-in user's favorites first in every list / search result. `favoriteBusy` holds the
+  // vehicles whose heart is mid-request, so a double click can't send two opposite calls.
+  const toggleFavorite = useToggleVehicleFavorite();
+  const [favoriteBusy, setFavoriteBusy] = useState(() => new Set());
+  const onToggleFavorite = (v) => {
+    if (favoriteBusy.has(v._id) || vehiclesError) return; // (the placeholder cards shown while the API is down have no server record)
+    setFavoriteBusy((s) => new Set(s).add(v._id));
+    toggleFavorite.mutate(
+      { id: v._id, favorite: !v.isFavorite },
+      {
+        onSettled: () => setFavoriteBusy((s) => { const n = new Set(s); n.delete(v._id); return n; }),
+      }
+    );
+  };
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -291,6 +329,9 @@ export default function VehicleNotes() {
   // Submodel: a flat predefined list, managed exactly
   // like Year (staff and admin can add new values and delete existing ones).
   const { data: submodelOptions, isLoading: loadingSubmodels } = useVehicleLookupOptions("submodel");
+  // Accessories: a flat, managed list (staff and admin add / delete values) feeding the
+  // multi-select on the form and in the filter bar.
+  const { data: accessoryOptions, isLoading: loadingAccessories } = useVehicleLookupOptions("accessory");
   const quickAddLookup = useQuickAddVehicleLookup();
   const quickAddLookupYear = useQuickAddVehicleLookupYear();
   const quickAddLookupOption = useQuickAddVehicleLookupOption();
@@ -352,7 +393,7 @@ export default function VehicleNotes() {
   }, [customers, form.customer, editing]);
 
   const filtersActive = Boolean(
-    filters.search.trim() || filters.make || filters.model || filters.modification.length || filters.yearFrom || filters.yearTo ||
+    filters.search.trim() || filters.make || filters.model || filters.modification.length || filters.accessories.length || filters.yearFrom || filters.yearTo ||
     (SHOW_TYPE && filters.type) || (SHOW_CUSTOMER && filters.customer)
   );
 
@@ -416,10 +457,13 @@ export default function VehicleNotes() {
       submodel: v.submodel || "",
       frontTireSize: v.frontTireSize || "",
       rearTireSize: v.rearTireSize || "",
+      frontWheelSize: v.frontWheelSize || "",
+      rearWheelSize: v.rearWheelSize || "",
       // Strings, so they match the (text) values of the offset dropdown list.
       frontWheelOffset: String(v.frontWheelOffset ?? ""),
       rearWheelOffset: String(v.rearWheelOffset ?? ""),
       modification: v.modification || [],
+      accessories: v.accessories || [],
       description: v.description || "",
       image: v.image || "",
       beforeImage: v.beforeImage || "",
@@ -475,6 +519,17 @@ export default function VehicleNotes() {
   const setField = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
   // Tire size is free text; on blur only stray extra spaces are tidied up.
   const tidyTireSize = (field) => () => setForm((f) => ({ ...f, [field]: tidyTireSizeText(f[field]) }));
+  const tidyWheelSize = (field) => () => setForm((f) => ({ ...f, [field]: tidyWheelSizeText(f[field]) }));
+
+  // Accessories multi-select. Adding a value saves it to the managed list straight away
+  // (staff / admin only — the control only offers it to them and the server checks too)
+  // and resolves to the stored text, so the dropdown ticks exactly what the list holds.
+  const addAccessoryOption = async (text) => {
+    const value = tidyAccessory(text);
+    if (!value) throw new Error("Type an accessory name first.");
+    const result = await quickAddLookupOption.mutateAsync({ kind: "accessory", value });
+    return result?.value || value;
+  };
 
   // Make -> Model -> Type is a cascading, dynamic dropdown chain sourced
   // from the Vehicle Notes database — changing an upstream field clears the
@@ -538,6 +593,9 @@ export default function VehicleNotes() {
       ...(isStaffOrAdmin ? { ...formWithoutCustomer, customer } : formWithoutCustomer),
       frontTireSize: tidyTireSizeText(form.frontTireSize),
       rearTireSize: tidyTireSizeText(form.rearTireSize),
+      frontWheelSize: tidyWheelSizeText(form.frontWheelSize),
+      rearWheelSize: tidyWheelSizeText(form.rearWheelSize),
+      accessories: form.accessories,
     };
     // The card thumbnail defaults to the "before" photo. Don't send (and store)
     // the same multi-hundred-KB data URL twice — the list and detail pages
@@ -664,11 +722,17 @@ export default function VehicleNotes() {
     if (!lookupDelete) return;
     const { kind, make, model, type, value, list } = lookupDelete;
     const optionFields = kind === "option" ? OPTION_LISTS[list].fields.filter((f) => form[f] === value) : [];
+    // Accessories live in an array: take the deleted one out of the form's selection too
+    // (it would otherwise show as an orphan chip), and put it back if the delete fails.
+    const sameAccessory = (a) => a.toLowerCase() === String(value).toLowerCase();
+    const accessoryInForm = kind === "option" && Boolean(OPTION_LISTS[list]?.multi) && form.accessories.some(sameAccessory);
     const previous = {
       make: form.make, model: form.model, type: form.type, year: form.year,
+      accessories: form.accessories,
       ...Object.fromEntries(optionFields.map((f) => [f, form[f]])),
     };
     const clearsForm =
+      accessoryInForm ||
       (kind === "option" && optionFields.length > 0) ||
       (kind === "make" && form.make === value) ||
       (kind === "model" && form.make === make && form.model === value) ||
@@ -677,7 +741,8 @@ export default function VehicleNotes() {
 
     setFormError("");
     if (clearsForm) {
-      if (kind === "option") setForm((f) => ({ ...f, ...Object.fromEntries(optionFields.map((field) => [field, ""])) }));
+      if (accessoryInForm) setForm((f) => ({ ...f, accessories: f.accessories.filter((a) => !sameAccessory(a)) }));
+      else if (kind === "option") setForm((f) => ({ ...f, ...Object.fromEntries(optionFields.map((field) => [field, ""])) }));
       else if (kind === "make") onFormMakeChange("");
       else if (kind === "model") onFormModelChange("");
       else if (kind === "year") setForm((f) => ({ ...f, year: "" }));
@@ -695,6 +760,9 @@ export default function VehicleNotes() {
       // no longer exists so it can't keep silently narrowing the grid. Year
       // feeds both ends of the date range, so check them separately.
       setFilters((f) => {
+        if (kind === "option" && OPTION_LISTS[list]?.multi && f.accessories.some(sameAccessory)) {
+          return { ...f, accessories: f.accessories.filter((a) => !sameAccessory(a)) };
+        }
         if (kind === "make" && f.make === value) return { ...f, make: "", model: "", type: "" };
         if (kind === "model" && f.make === make && f.model === value) return { ...f, model: "", type: "" };
         if (kind === "type" && f.make === make && f.model === model && f.type === value) return { ...f, type: "" };
@@ -717,6 +785,9 @@ export default function VehicleNotes() {
   const lookupDeleteMessage = (() => {
     if (!lookupDelete) return "";
     const { kind, make, model, value, list } = lookupDelete;
+    if (kind === "option" && OPTION_LISTS[list].multi) {
+      return `Delete "${value}" from the ${OPTION_LISTS[list].label} list? It is no longer offered in the dropdown or the filter. Existing vehicle notes keep it.`;
+    }
     if (kind === "option") {
       const { label } = OPTION_LISTS[list];
       const shared = OPTION_LISTS[list].fields.length > 1 ? " It's removed from both the front and rear lists." : "";
@@ -793,7 +864,7 @@ export default function VehicleNotes() {
           onChange={onSearchChange}
           suggestions={suggestions}
           loading={suggesting}
-          placeholder="Search by vehicle name, make, model, submodel, year or modification…"
+          placeholder="Search by vehicle name, make, model, submodel, year, modification or accessory…"
           ariaLabel="Search vehicles"
         />
         <div className="vn-filter-grid">
@@ -863,6 +934,18 @@ export default function VehicleNotes() {
               })}
             </div>
           </fieldset>
+          {/* Accessories filter: tick several — a vehicle must have ALL of them. */}
+          <MultiSelectDropdown
+            className="vn-acc-filter"
+            label="Accessories"
+            values={filters.accessories}
+            onChange={(next) => setFilters((f) => ({ ...f, accessories: next }))}
+            options={accessoryOptions}
+            loading={loadingAccessories}
+            placeholder="Any accessories"
+            searchPlaceholder="Search accessories…"
+            emptyText="No accessories available"
+          />
           <button type="button" className="btn btn-ghost vn-filter-clear" onClick={clearFilters} disabled={!filtersActive}>
             <FilterX size={14} /> Clear
           </button>
@@ -887,7 +970,7 @@ export default function VehicleNotes() {
           )}
           <div className={`vehicle-grid vn-grid${isPageChanging ? " list-updating" : ""}`}>
             {pendingCreates.map((j) => (
-              <div key={j.clientRef} className="card vehicle-card vn-card vehicle-card-pending" aria-busy="true">
+              <div key={j.clientRef} className="card vehicle-card vn-card vn-card-top vehicle-card-pending" aria-busy="true">
                 <div className="vehicle-image vn-thumb" />
                 <div className="vn-body">
                   {/* <p className="vn-name">{j.label}</p> */}
@@ -898,16 +981,27 @@ export default function VehicleNotes() {
               </div>
             ))}
             {filteredVehicles.map((v) => {
-              const edited = Boolean(v.descriptionUpdatedAt);
-              const stamp = edited ? v.descriptionUpdatedAt : v.createdAt;
+              const stamp = v.updatedAt || v.createdAt;
               return (
-                <div key={v._id} className={`card vehicle-card vn-card${savingVehicleIds.has(v._id) ? " is-saving" : ""}`}>
+                <div key={v._id} className={`card vehicle-card vn-card vn-card-top${savingVehicleIds.has(v._id) ? " is-saving" : ""}`}>
                   {savingVehicleIds.has(v._id) && (
                     <span className="vehicle-saving-tag"><Loader2 size={12} className="save-spin" /> Saving…</span>
                   )}
+                  {/* Photo on top, then Year / Make / Model chips, the vehicle name, the
+                      description excerpt and a footer with the date and the actions. */}
                   <div className="vn-thumb">
                     {v.image || v.beforeImage ? <AuthImage src={v.image || v.beforeImage} alt={v.name} /> : <Car size={28} color="#C6C9D6" />}
-                    {/* Modification sits on the photo (like a badge) so the chip row below stays on one line.
+                    <button
+                      type="button"
+                      className={`vn-fav-float${v.isFavorite ? " is-active" : ""}`}
+                      onClick={() => onToggleFavorite(v)}
+                      aria-pressed={Boolean(v.isFavorite)}
+                      title={v.isFavorite ? "Remove from favorites" : "Add to favorites"}
+                      aria-label={`${v.isFavorite ? "Remove" : "Add"} ${v.name} ${v.isFavorite ? "from" : "to"} favorites`}
+                    >
+                      <Heart size={17} fill={v.isFavorite ? "currentColor" : "none"} />
+                    </button>
+                    {/* Modification sits on the photo (like a badge).
                         Hidden for now (SHOW_CHIP_MODIFICATION in utils/vehicleNoteDisplay.js). */}
                     {SHOW_CHIP_MODIFICATION && (v.modification || []).length > 0 && (
                       <div className="vn-thumb-tags">
@@ -918,7 +1012,6 @@ export default function VehicleNotes() {
                     )}
                   </div>
                   <div className="vn-body">
-                    {/* <p className="vn-name" title={v.name}>{v.name}</p> */}
                     <div className="vn-chips">
                       {v.year && <span className="vn-chip vn-chip-year">{v.year}</span>}
                       {v.make && <span className="vn-chip vn-chip-make">{v.make}</span>}
@@ -926,14 +1019,25 @@ export default function VehicleNotes() {
                       {/* Hidden for now (SHOW_CHIP_SUBMODEL in utils/vehicleNoteDisplay.js). */}
                       {SHOW_CHIP_SUBMODEL && v.submodel && <span className="vn-chip">{v.submodel}</span>}
                     </div>
+                    <h3 className="vn-title" title={v.name}>{v.name}</h3>
                     <p className={`vn-desc${v.description ? "" : " is-empty"}`} title={v.description || undefined}>
                       {v.description || "No description yet."}
                     </p>
                     <div className="vn-foot">
-                      {/* <span className="vn-date" title={stamp ? new Date(stamp).toLocaleString() : undefined}>
-                        {edited ? "Updated" : "Created"} {formatStamp(stamp)}
-                      </span> */}
+                      <span className="vn-date" title={stamp ? new Date(stamp).toLocaleString() : undefined}>
+                        {stamp ? `Updated: ${formatCardDate(stamp)}` : ""}
+                      </span>
                       <div className="vn-actions">
+                        <button
+                          type="button"
+                          className={`icon-btn vn-fav-btn${v.isFavorite ? " is-active" : ""}`}
+                          onClick={() => onToggleFavorite(v)}
+                          aria-pressed={Boolean(v.isFavorite)}
+                          title={v.isFavorite ? "Remove from favorites" : "Add to favorites"}
+                          aria-label={`${v.isFavorite ? "Remove" : "Add"} ${v.name} ${v.isFavorite ? "from" : "to"} favorites`}
+                        >
+                          <Heart size={14} fill={v.isFavorite ? "currentColor" : "none"} />
+                        </button>
                         <button
                           type="button"
                           className="icon-btn"
@@ -1111,9 +1215,35 @@ export default function VehicleNotes() {
             </fieldset>
           </div>
 
+          {/* Accessories — multi-select with checkboxes; what is ticked shows as chips.
+              Staff and admin can add a new accessory (saved to the database straight
+              away and ticked) and delete one from the list with its trash button;
+              everyone else just ticks from the list. Stored on the vehicle as
+              `accessories` (array of names). */}
+          <div className="field-mb">
+            <MultiSelectDropdown
+              label="Accessories"
+              values={form.accessories}
+              onChange={(next) => setForm((f) => ({ ...f, accessories: next }))}
+              options={accessoryOptions}
+              loading={loadingAccessories}
+              placeholder={isStaffOrAdmin || (accessoryOptions || []).length > 0 ? "Select accessories" : "No accessories available"}
+              searchPlaceholder="Search accessories…"
+              emptyText={isStaffOrAdmin ? "No accessories yet — add the first one below." : "No accessories available"}
+              canAddNew={isStaffOrAdmin}
+              onAddOption={addAccessoryOption}
+              addPlaceholder="Add new accessory…"
+              addMaxLength={ACCESSORY_MAX_LENGTH}
+              transformNew={cleanAccessoryInput}
+              onDeleteOption={isStaffOrAdmin ? (value) => setLookupDelete({ kind: "option", list: "accessory", value }) : undefined}
+              maxSelected={ACCESSORIES_MAX_COUNT}
+            />
+          </div>
+
           {/* Fitment — same data as the Stagfront / Stagrear and front / rear
-              offset columns of tblAppGuide-Templatenew.xlsx. These four are plain
-              text boxes (not dropdowns). Tire sizes are free text, kept exactly as
+              offset columns of tblAppGuide-Templatenew.xlsx. These six are plain
+              text boxes (not dropdowns); the wheel (rim) sizes — "17x9" — sit between the
+              tire sizes and the offsets, front in the left column and rear in the right. Tire sizes are free text, kept exactly as
               typed (extra spaces trimmed) so both the usual "245 35 20" and
               flotation sizes like "35 12.50 22" fit; they are reference-only and
               never searched. The offsets only take whole numbers (a leading "-"
@@ -1146,6 +1276,34 @@ export default function VehicleNotes() {
                 value={form.rearTireSize}
                 onChange={(e) => setField("rearTireSize")(cleanTireSizeInput(e.target.value))}
                 onBlur={tidyTireSize("rearTireSize")}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="vn-front-wheel-size">Front wheel size</label>
+              <input
+                id="vn-front-wheel-size"
+                type="text"
+                inputMode="text"
+                autoComplete="off"
+                maxLength={WHEEL_SIZE_MAX_LENGTH}
+                placeholder="e.g. 17x9"
+                value={form.frontWheelSize}
+                onChange={(e) => setField("frontWheelSize")(cleanWheelSizeInput(e.target.value))}
+                onBlur={tidyWheelSize("frontWheelSize")}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="vn-rear-wheel-size">Rear wheel size</label>
+              <input
+                id="vn-rear-wheel-size"
+                type="text"
+                inputMode="text"
+                autoComplete="off"
+                maxLength={WHEEL_SIZE_MAX_LENGTH}
+                placeholder="e.g. 17x9"
+                value={form.rearWheelSize}
+                onChange={(e) => setField("rearWheelSize")(cleanWheelSizeInput(e.target.value))}
+                onBlur={tidyWheelSize("rearWheelSize")}
               />
             </div>
             <div className="field">

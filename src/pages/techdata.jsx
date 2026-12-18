@@ -1,5 +1,6 @@
 import { ArrowLeftRight, Download, FileSpreadsheet, Info, Layers, Maximize2, Ruler, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import PageHeader from "../components/pageheader";
 import { sortTypeOptions } from "../utils/sortTypeOptions";
 import Tire3DVisualizer from "../components/Tire3DVisualizer";
@@ -330,6 +331,9 @@ export default function TechData() {
                   </div>
                 ))}
               </div>
+
+              {/* The Wheel Offset Chart lives here now (it used to sit under the Vehicle lookup tab). */}
+              <WheelOffsetChart />
             </>
           )}
 
@@ -338,8 +342,6 @@ export default function TechData() {
           {tab === "csv" && canUseCsvTab && <CsvImportExportTab />}
         </div>
       </div>
-
-      {tab === "lookup" && <WheelOffsetChart />}
     </div>
   );
 }
@@ -503,8 +505,15 @@ function WheelOffsetChart() {
 
   return (
     <>
-      <div className="card techdata-card techdata-chart-card">
-        <div className="techdata-wheeloffsetchart">
+      {/* Not a card of its own any more: it sits inside the Guide tab's panel. The
+          .techdata-chart-card class is deliberately gone — the single-screen (100dvh)
+          layout lock in global.css is keyed on it, and the Guide tab should scroll normally. */}
+      <section
+        className="techdata-guide-chart"
+        aria-label="Wheel Offset Chart"
+        style={{ marginTop: 24, paddingTop: 18, borderTop: "1px solid var(--color-border)" }}
+      >
+        <div className="techdata-wheeloffsetchart" style={{ maxWidth: 1100, marginInline: "auto" }}>
           <div className="techdata-chart-head">
             <h3>
               <Ruler size={16} className="icon-inline" />
@@ -529,9 +538,10 @@ function WheelOffsetChart() {
             <img src="/wheeloffsetchart.webp" alt="Wheel Offset Chart" />
           </button>
         </div>
-      </div>
+      </section>
 
-      {zoomed && (
+      {/* Portaled to <body> so the full-screen view can't be clipped by the tab card (overflow: hidden). */}
+      {zoomed && createPortal(
         <div
           className="lightbox-overlay"
           role="dialog"
@@ -550,7 +560,8 @@ function WheelOffsetChart() {
           <div className="lightbox-content techdata-chart-lightbox" onClick={(e) => e.stopPropagation()}>
             <img src="/wheeloffsetchart.webp" alt="Wheel Offset Chart" />
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

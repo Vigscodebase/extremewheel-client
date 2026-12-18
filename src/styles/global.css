@@ -579,40 +579,69 @@ ul {
 .lightbox-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(20, 20, 28, 0.86);
+    background: rgba(20, 20, 28, 0.92);
     /* Above .modal-backdrop (1000 / 1300 on small screens), so a photo opened from
        inside a popup is drawn over it. Below the dropdown menus (.ds-menu, 2500). */
     z-index: 1500;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 40px;
+    /* No frame: the photo gets the whole screen (the small gap keeps it off the very edge). */
+    padding: 8px;
 }
 
+/* The content box IS the screen: width and height both as big as the viewport allows.
+   The photo then fills it ("contain" = the whole photo, never cropped, as large as
+   fits), so a landscape photo uses the full width and a portrait one the full height.
+   dvh keeps it right under mobile browser toolbars; vh is the fallback. */
 .lightbox-content {
-    max-width: min(90vw, 720px);
-    max-height: 85vh;
+    position: relative;
+    width: 100%;
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+    max-width: none;
+    max-height: none;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 10px;
+    justify-content: center;
 }
 
 .lightbox-content img {
+    width: 100%;
+    height: 100%;
     max-width: 100%;
-    max-height: 75vh;
+    max-height: 100%;
     border-radius: var(--radius-sm, 10px);
     object-fit: contain;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+
+/* Caption and counter float over the bottom of the photo so they take no space from it. */
+.lightbox-caption,
+.lightbox-counter {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    max-width: calc(100% - 140px);
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(20, 20, 28, 0.62);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
 }
 
 .lightbox-caption {
+    bottom: 36px;
     color: #F1F1F5;
     font-size: 13px;
     font-weight: 600;
 }
 
 .lightbox-counter {
+    bottom: 8px;
     color: #C6C9D6;
     font-size: 12px;
 }
@@ -631,18 +660,22 @@ ul {
 
 .lightbox-close {
     position: absolute;
-    top: 20px;
-    right: 24px;
+    top: 14px;
+    right: 14px;
+    z-index: 2;
     width: 38px;
     height: 38px;
+    background: rgba(20, 20, 28, 0.55);
 }
 
 .lightbox-nav {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
+    z-index: 2;
     width: 42px;
     height: 42px;
+    background: rgba(20, 20, 28, 0.55);
 }
 
 .lightbox-close:hover,
@@ -651,11 +684,11 @@ ul {
 }
 
 .lightbox-prev {
-    left: 20px;
+    left: 14px;
 }
 
 .lightbox-next {
-    right: 20px;
+    right: 14px;
 }
 
 /* --- Photo Grids --- */
@@ -9522,4 +9555,492 @@ img[data-image-state="loading"] {
     .preset-grid {
         grid-template-columns: repeat(3, minmax(240px, 1fr));
     }
+}
+
+/* =====================================================================
+   Vehicle Notes — list card, v2 (photo on top)
+   Photo across the top, then Year / Make / Model chips, the vehicle name,
+   the description excerpt, and a footer with the date and the actions.
+   These rules sit last and use .vn-card-top, so they win over the older
+   horizontal-card rules above without touching the other pages' cards.
+   ===================================================================== */
+.vehicle-grid.vn-grid {
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 16px;
+}
+
+.vehicle-card.vn-card.vn-card-top {
+    flex-direction: column;
+    min-height: 0;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.vehicle-card.vn-card.vn-card-top:hover {
+    box-shadow: var(--shadow-pop);
+}
+
+/* Photo: full width across the top. Change --vn-thumb-ratio to make it taller / flatter. */
+.vehicle-card.vn-card.vn-card-top .vn-thumb {
+    flex: 0 0 auto;
+    align-self: auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--vn-thumb-ratio, 16 / 7);
+}
+
+.vn-card-top .vn-body {
+    flex: 1;
+    gap: 8px;
+    padding: 14px 16px 12px;
+}
+
+/* Chips: YEAR (red) · MAKE (dark) · MODEL (light), upper case, one row */
+.vn-card-top .vn-chips {
+    max-height: none;
+    gap: 6px;
+}
+
+.vn-card-top .vn-chip {
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    border-radius: 7px;
+}
+
+.vn-card-top .vn-chip-year {
+    background: var(--color-pink);
+    color: #fff;
+}
+
+.vn-card-top .vn-chip-make {
+    background: var(--color-darkblue);
+    color: #fff;
+}
+
+.vn-card-top .vn-chip:not(.vn-chip-year):not(.vn-chip-make) {
+    background: var(--color-border);
+    color: var(--color-ink);
+}
+
+.vn-title {
+    margin: 2px 0 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 17px;
+    line-height: 1.3;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+}
+
+.vn-card-top .vn-desc {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--color-ink);
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+.vn-card-top .vn-foot {
+    margin-top: auto;
+    padding-top: 10px;
+    justify-content: space-between;
+}
+
+.vn-card-top .vn-date {
+    font-size: 12px;
+}
+
+.vn-card-top .vn-actions {
+    gap: 6px;
+}
+
+.vn-card-top .vn-actions .icon-btn {
+    width: 28px;
+    height: 28px;
+}
+
+/* the "Saving…" placeholder keeps the same proportions */
+.vn-card-top.vehicle-card-pending .vn-thumb {
+    background: linear-gradient(100deg, #eceef5 30%, #f7f8fc 50%, #eceef5 70%);
+    background-size: 200% 100%;
+    animation: save-shimmer 1.4s linear infinite;
+}
+
+@media (max-width: 520px) {
+    .vehicle-grid.vn-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vehicle-card.vn-card.vn-card-top .vn-thumb {
+        flex-basis: auto;
+        aspect-ratio: 16 / 8;
+    }
+}
+
+
+/* =====================================================================
+   Multi-select dropdown (checkbox rows + chips) — components/MultiSelectDropdown.jsx
+   Used for Accessories on the Vehicle Notes form and filter bar.
+   Reuses the .ds-menu / .ds-option look of EditableSelect's custom menu.
+   ===================================================================== */
+.ms-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 12px;
+    background: #FFFFFF;
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+    font-size: 13.5px;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ms-trigger:focus-visible,
+.ms-trigger.is-open {
+    border-color: var(--color-pink);
+    box-shadow: 0 0 0 3px var(--color-pink-soft);
+}
+
+.ms-trigger.is-disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.ms-chips {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+.ms-placeholder {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-muted);
+}
+
+.ms-chevron {
+    flex: 0 0 auto;
+    color: var(--color-muted);
+    transition: transform 0.15s ease;
+}
+
+.ms-trigger.is-open .ms-chevron {
+    transform: rotate(180deg);
+}
+
+.ms-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 3px 4px 3px 9px;
+    border-radius: 999px;
+    background: var(--color-pink-soft);
+    color: var(--color-pink);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.ms-chip-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ms-chip-more {
+    padding: 3px 9px;
+    background: var(--color-border);
+    color: var(--color-ink);
+}
+
+.ms-chip-remove {
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.ms-chip-remove:hover,
+.ms-chip-remove:focus-visible {
+    background: var(--color-pink);
+    color: #fff;
+    outline: none;
+}
+
+/* --- menu --- */
+.ms-menu {
+    display: flex;
+    flex-direction: column;
+}
+
+.ms-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--color-muted);
+}
+
+.ms-search:focus-within {
+    border-color: var(--color-pink);
+}
+
+.ms-search input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 13px;
+    color: var(--color-ink);
+}
+
+.ms-options {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.ms-option-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    color: var(--color-ink);
+    cursor: pointer;
+}
+
+.ms-option.is-selected .ms-option-main {
+    color: var(--color-pink);
+    font-weight: 600;
+}
+
+.ms-option-main.is-blocked {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* The real checkbox stays in the DOM (keyboard + screen readers) but is drawn by .ms-check-box. */
+.ms-option-main input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+}
+
+.ms-check-box {
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+    display: grid;
+    place-items: center;
+    border: 1.5px solid var(--color-border);
+    border-radius: 5px;
+    background: #fff;
+    color: #fff;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.ms-option.is-selected .ms-check-box {
+    background: var(--color-pink);
+    border-color: var(--color-pink);
+}
+
+.ms-option-main input:focus-visible + .ms-check-box {
+    outline: 2px solid var(--color-pink);
+    outline-offset: 2px;
+}
+
+.ms-option-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ms-limit {
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--color-muted);
+}
+
+.ms-add-row {
+    display: flex;
+    gap: 6px;
+}
+
+.ms-add-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    outline: none;
+    background: #fff;
+    font-size: 13px;
+    color: var(--color-ink);
+}
+
+.ms-add-row input:focus {
+    border-color: var(--color-pink);
+}
+
+.ms-add-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 8px;
+    background: var(--color-pink);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ms-add-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.ms-add-error {
+    margin: 6px 2px 0;
+    font-size: 12px;
+    color: var(--color-danger);
+}
+
+/* --- in the filter bar: same height as the other filter controls --- */
+.vn-filter-grid .ms-trigger {
+    min-height: 38px;
+    padding: 3px 10px;
+    font-size: 13px;
+}
+
+.vn-filter-grid .ms-chip {
+    padding: 2px 3px 2px 8px;
+    font-size: 11.5px;
+}
+
+.vn-filter-grid .vn-acc-filter {
+    grid-column: 1 / 5;
+    min-width: 0;
+}
+
+/* Desktop: Accessories gets its own second row under Make..Year to; Clear stays at the end of the first row. */
+@media (min-width: 1025px) {
+    .vn-filter-grid .vn-acc-filter {
+        grid-row: 2;
+    }
+
+    .vn-filter-grid .vn-filter-clear {
+        grid-column: 6;
+        grid-row: 1;
+    }
+}
+
+@media (max-width: 1024px) {
+    .vn-filter-grid .vn-acc-filter {
+        grid-column: 1 / -1;
+    }
+}
+
+/* --- detail page: accessories as chips --- */
+.vnd-accessories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.vn-chip-acc {
+    padding: 3px 10px;
+    background: var(--color-pink-soft);
+    color: var(--color-pink);
+    font-size: 12px;
+}
+
+
+/* =====================================================================
+   Vehicle Notes — favorite heart (on the photo and in the card footer)
+   ===================================================================== */
+.vn-fav-float {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--color-muted);
+    box-shadow: 0 2px 8px rgba(42, 33, 24, 0.22);
+    cursor: pointer;
+    transition: color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+
+.vn-fav-float:hover,
+.vn-fav-float:focus-visible {
+    color: var(--color-pink);
+    background: #fff;
+    transform: scale(1.08);
+    outline: none;
+}
+
+.vn-fav-float.is-active,
+.vn-fav-btn.is-active {
+    color: var(--color-pink);
+}
+
+.vn-fav-btn:hover {
+    color: var(--color-pink);
+}
+
+/* the "Saving…" tag sits beside the heart, not on top of it */
+.vn-card-top .vehicle-saving-tag {
+    top: 14px;
+    right: 52px;
+    z-index: 3;
 }

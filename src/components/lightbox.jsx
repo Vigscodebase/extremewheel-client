@@ -3,7 +3,8 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import AuthImage from "./AuthImage";
 
-// Simple full-screen image preview with keyboard (Esc / arrow key) support.
+// Full-screen image preview — the photo is shown as large as the screen allows (both
+// width and height) — with keyboard (Esc / arrow key) support.
 // Rendered into <body> (like Modal) with a higher z-index than the modal, so a
 // photo opened from inside a popup — e.g. the vehicle gallery — shows ON TOP of it.
 // Before this it was drawn in the page itself, which put it behind the popup.
@@ -42,7 +43,10 @@ export default function Lightbox({ images, index, onClose, onIndexChange }) {
         </button>
       )}
 
-      <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
+      {/* The content box now covers the whole screen (the photo is as big as it can be), so
+          only a click on the photo itself is swallowed; the empty space around it still
+          closes the viewer like a click on the dark backdrop used to. */}
+      <div className="lightbox-content" onClick={(e) => { if (e.target.tagName === "IMG") e.stopPropagation(); }}>
         <AuthImage src={current.src} alt={current.label || "preview"} />
         {current.label && <p className="lightbox-caption">{current.label}</p>}
         {images.length > 1 && (

@@ -105,5 +105,28 @@ export const useVehicleNotesPage = (params) =>
     pageSize: VEHICLE_NOTES_PAGE_SIZE,
   });
 
+// Heart on a vehicle card. The heart flips at once (every cached page of the list gets the
+// new isFavorite), then the server call runs; if it fails the previous state is put back.
+// Either way the list is re-read afterwards, because favorites are shown first, so the
+// card moves to / from the top of the list.
+export function useToggleVehicleFavorite() {
+  const queryClient = useQueryClient();
+  const pagesKey = [...vehicleNotesKey, "page"];
+  const flip = (id, favorite) => {
+    queryClient.setQueriesData({ queryKey: pagesKey }, (page) =>
+      page?.items ? { ...page, items: page.items.map((v) => (v._id === id ? { ...v, isFavorite: favorite } : v)) } : page
+    );
+  };
+  return useMutation({
+    mutationFn: vehicleNotesApi.setVehicleFavorite,
+    onMutate: async ({ id, favorite }) => {
+      await queryClient.cancelQueries({ queryKey: pagesKey });
+      flip(id, favorite);
+    },
+    onError: (_err, { id, favorite }) => flip(id, !favorite),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: vehicleNotesKey }),
+  });
+}
+
 export const useVehicleNoteSuggestions = (text, enabled = true) =>
   useSuggestions({ queryKey: vehicleNotesKey, fetchSuggestions: vehicleNotesApi.fetchVehicleNoteSuggestions, text, enabled });

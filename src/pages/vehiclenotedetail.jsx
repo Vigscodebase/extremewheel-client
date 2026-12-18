@@ -95,13 +95,13 @@ export default function VehicleNoteDetail() {
   const [lightboxIndex, setLightboxIndex] = useState(null);
 
   // Every photo on the record, in one ordered list, so the lightbox can step
-  // through all of them: main photo (only if it's separate from "before"),
-  // before, after, then the gallery.
+  // through all of them: main photo (only if it's a separate photo — not the same
+  // as "before" or "after"), before, after, then the gallery.
   const photos = useMemo(() => {
     if (!vehicle) return [];
     const list = [];
     const name = vehicle.name || "Vehicle";
-    if (vehicle.image && vehicle.image !== vehicle.beforeImage) {
+    if (vehicle.image && vehicle.image !== vehicle.beforeImage && vehicle.image !== vehicle.afterImage) {
       list.push({ key: "main", src: vehicle.image, label: `${name} — main photo` });
     }
     if (vehicle.beforeImage) list.push({ key: "before", src: vehicle.beforeImage, label: `${name} — before` });
@@ -146,8 +146,16 @@ export default function VehicleNoteDetail() {
     );
   }
 
-  const heroSrc = vehicle.image || vehicle.beforeImage;
-  const heroKey = vehicle.image && vehicle.image !== vehicle.beforeImage ? "main" : "before";
+  // The main photo at the top is the AFTER photo (it used to be the before photo).
+  // A vehicle without an after photo falls back to its main / before photo so the
+  // hero is never empty while the record has pictures.
+  const hero = vehicle.afterImage
+    ? { src: vehicle.afterImage, key: "after" }
+    : vehicle.image && vehicle.image !== vehicle.beforeImage
+      ? { src: vehicle.image, key: "main" }
+      : { src: vehicle.beforeImage, key: "before" };
+  const heroSrc = hero.src;
+  const heroKey = hero.key;
   const gallery = vehicle.gallery || [];
   const createdByName = typeof vehicle.createdBy === "object" ? vehicle.createdBy?.name : null;
   const notes = (vehicle.staffNotes || []).slice().reverse();
@@ -172,7 +180,7 @@ export default function VehicleNoteDetail() {
             {/* Left: photo + description */}
             <div className="vnd-overview-media">
               {heroSrc ? (
-                <button type="button" className="vnd-hero" onClick={() => openPhoto(heroKey)} aria-label="View main photo full size">
+                <button type="button" className="vnd-hero" onClick={() => openPhoto(heroKey)} aria-label={heroKey === "after" ? "View after photo full size" : "View main photo full size"}>
                   <AuthImage src={heroSrc} alt={vehicle.name} />
                 </button>
               ) : (
@@ -219,17 +227,27 @@ export default function VehicleNoteDetail() {
                   <Detail label="Model">{vehicle.model}</Detail>
                   <Detail label="Submodel">{vehicle.submodel}</Detail>
                   <Detail label="Modification">{(vehicle.modification || []).map((m) => MODIFICATION_LABELS[m] || m).join(", ")}</Detail>
+                  <Detail label="Accessories" wide>
+                    {(vehicle.accessories || []).length > 0 ? (
+                      <span className="vnd-accessories">
+                        {vehicle.accessories.map((a) => <span key={a} className="vn-chip vn-chip-acc">{a}</span>)}
+                      </span>
+                    ) : null}
+                  </Detail>
                 </dl>
               </div>
 
               <div className="vnd-group">
                 <h4 className="vnd-group-title">Wheel &amp; tire fitment</h4>
                 <dl className="vnd-details">
+                  {/* Three columns: the first row is the front axle, the second the rear. */}
                   <Detail label="Front tire size">{vehicle.frontTireSize}</Detail>
-                  <Detail label="Rear tire size">{vehicle.rearTireSize}</Detail>
-                  <Detail label="Event date">{formatDate(vehicle.eventDate)}</Detail>
+                  <Detail label="Front wheel size">{vehicle.frontWheelSize}</Detail>
                   <Detail label="Front wheel offset">{offsetText(vehicle.frontWheelOffset)}</Detail>
+                  <Detail label="Rear tire size">{vehicle.rearTireSize}</Detail>
+                  <Detail label="Rear wheel size">{vehicle.rearWheelSize}</Detail>
                   <Detail label="Rear wheel offset">{offsetText(vehicle.rearWheelOffset)}</Detail>
+                  <Detail label="Event date">{formatDate(vehicle.eventDate)}</Detail>
                 </dl>
               </div>
 

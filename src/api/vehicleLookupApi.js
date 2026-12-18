@@ -13,8 +13,8 @@ export const fetchVehicleLookupTypes = (make, model) =>
 export const fetchVehicleLookupYears = () =>
   axios.get("/vehicle-lookup/years").then((r) => r.data.years || []);
 
-// Submodel / Tire size / Wheel offset lists. `kind` is "submodel", "tire-size" or
-// "wheel-offset" (front and rear share the tire-size and wheel-offset lists).
+// Submodel / Tire size / Wheel offset / Accessory lists. `kind` is "submodel", "tire-size",
+// "wheel-offset" or "accessory" (front and rear share the tire-size and wheel-offset lists).
 // Adding and deleting are staff/admin, enforced server-side like the lists above.
 export const fetchVehicleLookupOptions = (kind) =>
   axios.get("/vehicle-lookup/options", { params: { kind } }).then((r) => r.data.options || []);

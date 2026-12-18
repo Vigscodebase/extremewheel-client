@@ -134,3 +134,21 @@ export const tidyTireSize = (text) =>
   cleanTireSizeInput(text).replace(/\s+/g, " ").trim();
 // Wheel offset (mm): a whole number, optionally negative — digits and one leading "-" only.
 export const cleanOffsetInput = (text) => String(text ?? "").replace(/[^\d-]/g, "").replace(/(?!^)-/g, "").slice(0, 4);
+
+/* ---------- Wheel (rim) size text field ---------- */
+// Free text, reference only: "17x9", "17 x 9", "20X10" ... Control characters are
+// dropped and the length capped. Keep in sync with WHEEL_SIZE_MAX_LENGTH in
+// server/models/VehicleNote.js and services/vehicleNoteSaveService.js.
+export const WHEEL_SIZE_MAX_LENGTH = 20;
+export const cleanWheelSizeInput = (text) =>
+  String(text ?? "").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, WHEEL_SIZE_MAX_LENGTH);
+export const tidyWheelSize = (text) => cleanWheelSizeInput(text).replace(/\s+/g, " ").trim();
+
+/* ---------- Accessories (multi-select) ---------- */
+// Keep in sync with ACCESSORY_MAX_LENGTH / ACCESSORIES_MAX_COUNT on the server.
+// No commas: the list filter sends the chosen accessories comma-separated.
+export const ACCESSORY_MAX_LENGTH = 60;
+export const ACCESSORIES_MAX_COUNT = 30;
+export const cleanAccessoryInput = (text) =>
+  String(text ?? "").replace(/[\u0000-\u001f\u007f,]/g, "").slice(0, ACCESSORY_MAX_LENGTH);
+export const tidyAccessory = (text) => cleanAccessoryInput(text).replace(/\s+/g, " ").trim();
